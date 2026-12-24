@@ -1,18 +1,29 @@
 # Twiggy Genie · AI Food Ordering over MCP
 
-An end-to-end AI food delivery platform built for India AI Open (Round 2 · AI Engineer Build), featuring a FastAPI commerce backend, a Streamable HTTP MCP server at `/mcp`, and the Genie web agent.
+Live App: https://onrender.com  
+GitHub Repo: https://github.com
 
-## Features Status
-- [x] **M1 Auth & Profile**: Signup/login, demo login, per-user diet (`veg`, `jain`, `eggetarian`, `nonveg`), allergens, city, and budget isolation.
-- [x] **M2 Commerce API**: 120 restaurants & 3,000 dishes seeded with exact IDs (`R001`–`R120`, `D0001`–`D3000`), Haversine distance ETA, closed-restaurant enforcement, and simulated order lifecycle (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`).
-- [x] **M3 Streamable HTTP MCP Server**: Exposed at `/mcp` with per-user Bearer token authentication and all 8 typed tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`).
-- [x] **M4 Genie Web Agent**: Multi-turn cart editing, single clarifying question on vague requests, visible MCP tool-call trace, live cart panel, and mandatory preview confirmation before placing orders.
-- [x] **M5 Code-Level Guardrails**: Deterministic diet & allergen blocking in `add_to_cart`, expiring `confirmation_id` lock in `place_order`, `> ₹2,000` high-value acknowledgment gate, and regex sanitization of prompt injections in restaurant descriptions.
-- [x] **M6 Evals**: 25 end-to-end sample intents executed via `evals.py`.
+An end-to-end AI food ordering platform over Streamable HTTP MCP with a FastAPI commerce backend and Genie web agent.
 
-## Setup & Local Run
-1. Create virtual environment & install dependencies:
-   ```bash
-   python -m venv venv
-   venv\Scripts\activate
-   pip install -r requirements.txt
+## Features
+- **M1–M2**: Auth, per-user profile isolation, 120 restaurants & 3,000 dishes (`R001`–`R120`, `D0001`–`D3000`), Haversine ETA, closed-restaurant blocking, and simulated order status updates.
+- **M3–M4**: Streamable HTTP `/mcp` server with 8 typed tools, multi-turn cart edits, clarifying questions, visible tool-call traces, and mandatory confirmation before ordering.
+- **M5–M6 & Bonus**: Code-level diet/allergen checks, expiring `confirmation_id` locks, `> ₹2,000` acknowledgment gate, prompt-injection filtering, Hinglish + IST meal-time suggestions, and 25-intent evals.
+
+## Setup & Tests
+1. Install dependencies: `pip install -r requirements.txt`
+2. Copy `.env.example` to `.env` and add `GEMINI_API_KEY`.
+3. Run server: `uvicorn backend.main:app --port 8000`
+4. Run unit tests: `python -m tests.test_guardrails`
+5. Run evals: `python evals.py`
+
+## Eval Token (`POST /api/eval/token`)
+`curl -X POST https://onrender.com -H "Content-Type: application/json" -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'`
+
+## Eval Summary (25 Intents)
+- Task Success Rate: 25/25 (100.0%)
+- Constraint Violations: 0
+- Average Tool Calls: 4.76 | Average Latency: 20.51s | Est. Cost: $0.0100 USD
+
+## AI Usage Log
+Used Gemini to scaffold FastAPI/MCP endpoints, Haversine ETA logic, regex prompt-injection filtering, and frontend UI; verified all code via unit tests and 25 end-to-end evals.
