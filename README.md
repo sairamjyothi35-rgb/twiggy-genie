@@ -1,7 +1,7 @@
 # Twiggy Genie · AI Food Ordering over MCP
 
-Live App: https://onrender.com  
-GitHub Repo: https://github.com
+Live App: [https://onrender.com  ](https://twiggy-genie-ntf5.onrender.com/)
+GitHub Repo: [https://github.com](https://github.com/sairamjyothi35-rgb/twiggy-genie)
 
 An end-to-end AI food ordering platform over Streamable HTTP MCP with a FastAPI commerce backend and Genie web agent.
 
