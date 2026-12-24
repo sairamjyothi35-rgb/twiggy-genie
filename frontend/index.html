@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Twiggy Genie · AI Food Ordering over MCP</title>
+<style>
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #1e293b; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+  header h1 { margin: 0; font-size: 18px; color: #fb923c; }
+  .badge { background: #334155; padding: 4px 10px; border-radius: 99px; font-size: 12px; margin-left: 6px; }
+  .main { display: flex; flex: 1; overflow: hidden; }
+  .chat-col { flex: 2; display: flex; flex-direction: column; border-right: 1px solid #334155; }
+  .side-col { flex: 1; padding: 16px; overflow-y: auto; background: #1e293b; display: flex; flex-direction: column; gap: 16px; }
+  .messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 82%; padding: 10px 14px; border-radius: 12px; line-height: 1.45; font-size: 14px; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: #ea580c; color: #fff; }
+  .msg.bot { align-self: flex-start; background: #1e293b; border: 1px solid #334155; }
+  details.tools { margin-top: 8px; background: #0f172a; padding: 8px; border-radius: 8px; font-size: 12px; color: #94a3b8; }
+  details.tools summary { cursor: pointer; color: #38bdf8; font-weight: 600; }
+  .input-bar { display: flex; padding: 12px; background: #1e293b; border-top: 1px solid #334155; gap: 8px; }
+  input, select { background: #0f172a; border: 1px solid #475569; color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+  .input-bar input { flex: 1; }
+  button { background: #ea580c; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: 0.5; }
+  button.sec { background: #334155; }
+  .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+  .card h3 { margin: 0 0 8px 0; font-size: 14px; color: #fb923c; }
+  .item-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid #1e293b; }
+  #auth-box { max-width: 400px; margin: 60px auto; background: #1e293b; padding: 24px; border-radius: 12px; border: 1px solid #334155; display: flex; flex-direction: column; gap: 10px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div><h1>Twiggy Genie</h1></div>
+  <div id="user-bar" class="hidden">
+    <span id="profile-badges"></span>
+    <button class="sec" onclick="logout()" style="margin-left:10px;padding:6px 10px;font-size:12px;">Switch User</button>
+  </div>
+</header>
+
+<div id="auth-box">
+  <h2 style="margin:0;color:#fb923c;">Welcome to Twiggy Genie</h2>
+  <p style="margin:0;font-size:13px;color:#94a3b8;">Order safely with diet & allergen guardrails over MCP.</p>
+  <button onclick="demoLogin()">1-Click Demo Login (Veg · No Peanuts · Bengaluru)</button>
+  <hr style="border-color:#334155;width:100%;">
+  <input id="s-name" placeholder="Name (e.g. Sairam)" value="Sairam">
+  <select id="s-city">
+    <option>Bengaluru</option><option>Hyderabad</option><option>Mumbai</option><option>Delhi</option><option>Chennai</option><option>Pune</option>
+  </select>
+  <select id="s-diet">
+    <option value="veg">Veg</option><option value="nonveg">Non-Veg</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option>
+  </select>
+  <input id="s-allergens" placeholder="Allergens (comma-separated, e.g. peanut, dairy)">
+  <input id="s-budget" type="number" value="500" placeholder="Budget (₹)">
+  <button class="sec" onclick="quickCreate()">Create Custom Profile & Enter</button>
+</div>
+
+<div id="app-main" class="main hidden">
+  <div class="chat-col">
+    <div id="messages" class="messages">
+      <div class="msg bot">Hi! I'm Genie. Tell me what you're craving (e.g. <i>"order something spicy under ₹300 that arrives in 30 minutes"</i>).</div>
+    </div>
+    <div class="input-bar">
+      <input id="chat-input" placeholder="Ask Genie to search, add to cart, or order..." onkeydown="if(event.key==='Enter') sendMsg()">
+      <button id="send-btn" onclick="sendMsg()">Send</button>
+    </div>
+  </div>
+
+  <div class="side-col">
+    <div class="card">
+      <h3>Live Cart</h3>
+      <div id="cart-box" style="font-size:13px;color:#94a3b8;">Cart is empty.</div>
+    </div>
+    <div class="card">
+      <h3>Live Order Tracker <button class="sec" onclick="refreshState()" style="float:right;padding:2px 8px;font-size:11px;">Refresh</button></h3>
+      <div id="order-box" style="font-size:13px;color:#94a3b8;">No active orders yet.</div>
+    </div>
+    <div class="card">
+      <h3>MCP Endpoint Info</h3>
+      <div style="font-size:12px;color:#94a3b8;word-break:break-all;">
+        URL: <code>/mcp</code><br>
+        Bearer Token: <code id="tok-display"></code>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let token = localStorage.getItem("twiggy_token") || "";
+let history = [];
+
+async function demoLogin() {
+  token = "demo-token-123";
+  localStorage.setItem("twiggy_token", token);
+  await initApp();
+}
+
+async function quickCreate() {
+  const allergens = document.getElementById("s-allergens").value.split(",").map(s => s.trim()).filter(Boolean);
+  const res = await fetch("/api/eval/token", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      city: document.getElementById("s-city").value,
+      diet: document.getElementById("s-diet").value,
+      allergens: allergens,
+      budget: Number(document.getElementById("s-budget").value || 500)
+    })
+  });
+  const data = await res.json();
+  token = data.token;
+  localStorage.setItem("twiggy_token", token);
+  await initApp();
+}
+
+function logout() {
+  localStorage.removeItem("twiggy_token");
+  location.reload();
+}
+
+async function initApp() {
+  if (!token) return;
+  const res = await fetch("/api/me", {headers: {"Authorization": "Bearer " + token}});
+  if (!res.ok) { logout(); return; }
+  const me = await res.json();
+  document.getElementById("auth-box").classList.add("hidden");
+  document.getElementById("app-main").classList.remove("hidden");
+  document.getElementById("user-bar").classList.remove("hidden");
+  document.getElementById("tok-display").textContent = token;
+  document.getElementById("profile-badges").innerHTML =
+    `<span class="badge">${me.city}</span><span class="badge">${me.diet.toUpperCase()}</span><span class="badge">Allergens: ${me.allergens.join(", ") || "None"}</span><span class="badge">Budget: ₹${me.budget}</span>`;
+  renderCart(me.cart);
+  renderOrder(me.latest_order);
+}
+
+function renderCart(cart) {
+  const box = document.getElementById("cart-box");
+  if (!cart || !cart.items || cart.items.length === 0) {
+    box.innerHTML = "<span style='color:#94a3b8;'>Cart is empty.</span>";
+    return;
+  }
+  let html = `<div style="font-weight:600;margin-bottom:6px;">${cart.restaurant_name} (${cart.eta_minutes} mins)</div>`;
+  for (const it of cart.items) {
+    html += `<div class="item-row"><span>${it.quantity}x ${it.name}</span><span>₹${it.subtotal}</span></div>`;
+  }
+  html += `<div style="margin-top:8px;font-weight:700;color:#fff;">Total: ₹${cart.total}</div>`;
+  box.innerHTML = html;
+}
+
+function renderOrder(ord) {
+  const box = document.getElementById("order-box");
+  if (!ord || !ord.ok) {
+    box.innerHTML = "<span style='color:#94a3b8;'>No active orders yet.</span>";
+    return;
+  }
+  box.innerHTML = `<div><b>${ord.order_id}</b> · ${ord.restaurant_name}</div>
+    <div style="margin:6px 0;"><span class="badge" style="background:#0284c7;">${ord.status}</span> ETA: ${ord.eta_minutes}m</div>
+    <div>Total: ₹${ord.total}</div>`;
+}
+
+async function refreshState() {
+  const res = await fetch("/api/me", {headers: {"Authorization": "Bearer " + token}});
+  if (res.ok) {
+    const me = await res.json();
+    renderCart(me.cart);
+    renderOrder(me.latest_order);
+  }
+}
+
+async function sendMsg() {
+  const inp = document.getElementById("chat-input");
+  const btn = document.getElementById("send-btn");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  btn.disabled = true;
+
+  const msgs = document.getElementById("messages");
+  msgs.innerHTML += `<div class="msg user">${text}</div>`;
+  const loading = document.createElement("div");
+  loading.className = "msg bot";
+  loading.textContent = "Genie is thinking...";
+  msgs.appendChild(loading);
+  msgs.scrollTop = msgs.scrollHeight;
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + token},
+      body: JSON.stringify({message: text, history: history})
+    });
+    const data = await res.json();
+    history.push({role: "user", content: text});
+    history.push({role: "model", content: data.reply});
+
+    let toolHtml = "";
+    if (data.tool_calls && data.tool_calls.length > 0) {
+      toolHtml = `<details class="tools"><summary>MCP Tool Calls (${data.tool_calls.length})</summary><pre style="overflow-x:auto;">${JSON.stringify(data.tool_calls, null, 2)}</pre></details>`;
+    }
+    loading.innerHTML = `${data.reply}${toolHtml}`;
+    renderCart(data.cart);
+    await refreshState();
+  } catch (e) {
+    loading.textContent = "Error contacting server.";
+  } finally {
+    btn.disabled = false;
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+}
+
+setInterval(() => { if (token) refreshState(); }, 10000);
+if (token) initApp();
+</script>
+</body>
+</html>
