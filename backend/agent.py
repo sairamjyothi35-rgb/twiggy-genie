@@ -1,4 +1,5 @@
 import os, time
+from datetime import datetime, timezone, timedelta
 from google import genai
 from google.genai import types
 from backend.logic import (
@@ -13,7 +14,8 @@ Rules:
 2. Never add dishes breaking user's diet or containing their allergens. Refuse unsafe items and suggest safe alternatives.
 3. Ask ONE short clarifying question if the request is vague (e.g., "order lunch").
 4. Always add_to_cart -> preview_order -> show cart & total -> wait for user "yes" before place_order.
-5. Warn and get explicit confirmation if total > Rs 2000 before setting high_value_acknowledged=True."""
+5. Warn and get explicit confirmation if total > Rs 2000 before setting high_value_acknowledged=True.
+6. Bonus: Understand Hinglish naturally (e.g., "kuch teekha bhejo", "ek aur add karo") and suggest dishes suited to the user's current IST meal time when asked for ideas."""
 
 def run_genie_turn(user: dict, history: list[dict], msg: str) -> dict:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -39,7 +41,11 @@ def run_genie_turn(user: dict, history: list[dict], msg: str) -> dict:
         return cancel_order_logic(user, order_id)
 
     tools = [search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order, cancel_order]
-    sys = f"{PROMPT}\nUser: city={user['city']}, diet={user['diet']}, allergens={user['allergens']}, budget={user['budget']}"
+
+    ist_hour = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).hour
+    meal_slot = "breakfast" if 6 <= ist_hour < 11 else "lunch" if 11 <= ist_hour < 16 else "evening snacks/chai" if 16 <= ist_hour < 19 else "dinner"
+
+    sys = f"{PROMPT}\nUser: city={user['city']}, diet={user['diet']}, allergens={user['allergens']}, budget={user['budget']}, current_ist_meal_time={meal_slot}"
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part.from_text(text=m["content"])]) for m in history[-8:]]
     contents.append(types.Content(role="user", parts=[types.Part.from_text(text=msg)]))
 
